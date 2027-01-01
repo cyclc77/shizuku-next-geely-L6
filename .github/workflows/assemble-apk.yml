@@ -1,0 +1,31 @@
+name: Assemble APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: true
+      asset:
+        description: "Asset file name"
+        required: true
+      expected_sha256:
+        description: "Expected SHA-256 of the assembled APK"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble and verify
+        run: |
+          cat apk-parts-v10/part-* > "${{ inputs.asset }}"
+          echo "${{ inputs.expected_sha256 }}  ${{ inputs.asset }}" | sha256sum -c -
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.tag }}" "${{ inputs.asset }}" --clobber
