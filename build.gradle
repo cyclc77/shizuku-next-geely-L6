@@ -32,6 +32,8 @@ def isBeta = project.hasProperty("beta")
 ext {
     // 车机版：仓库历史重建后 commit 数从 1 重新计数，这里加偏移保证 versionCode 不回退
     // （重建前为 10，见旧 v7b APK）。
-    versionCode = gitCommitCount + 10
+    // 另：权限狗等旧客户端用 versionCode >= 183 判断 Shizuku Manager 是否已安装，
+    // 车机版必须高于该阈值，否则会被误判为未安装；用 200 偏移并随 commit 递增。
+    versionCode = gitCommitCount + 200
     versionName = "${baseVersionName}${if (isBeta) "-beta" else ""}-next"
 }
