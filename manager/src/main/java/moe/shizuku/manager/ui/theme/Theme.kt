@@ -64,6 +64,12 @@ val LocalTelevision = staticCompositionLocalOf { false }
  */
 val LocalWatch = staticCompositionLocalOf { false }
 
+/** 车机版整体 UI 放大倍率（1440x1920 竖屏 160dpi 上手机布局偏小）。 */
+private const val CarUiScale = 1.5f
+
+/** 标记已经应用过车机版 UI 放大，嵌套的 ShizukuTheme 不再重复放大。 */
+private val LocalCarScaled = staticCompositionLocalOf { false }
+
 /** The logical width a phone layout is written for. A watch is below it, so it is scaled. */
 private const val WatchTargetWidthDp = 350f
 
@@ -113,10 +119,20 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
     // ShizukuTheme is wrapped around the setup screen and again around the main app. Scaling the
     // second one too would make the watch UI 0.56x instead of 0.75x, so LocalWatch doubles as the
     // marker that this tree has already been scaled.
-    val density = if (densityScale == 1f) {
-        inheritedDensity
-    } else {
-        Density(inheritedDensity.density * densityScale, inheritedDensity.fontScale)
+    // 车机版：1440x1920@160dpi 上 1dp=1px，手机布局在画面里很小。放大 density
+    // （字号、控件、间距一起放大），只放大一次，嵌套的 ShizukuTheme 不再重复放大。
+    val alreadyCarScaled = LocalCarScaled.current
+    val carScale = if (ShizukuSettings.CAR_EDITION && !alreadyCarScaled) CarUiScale else 1f
+    val density = when {
+        densityScale != 1f -> Density(
+            inheritedDensity.density * densityScale,
+            inheritedDensity.fontScale
+        )
+        carScale != 1f -> Density(
+            inheritedDensity.density * carScale,
+            inheritedDensity.fontScale
+        )
+        else -> inheritedDensity
     }
     val prefs = ShizukuSettings.getPreferences()
 
@@ -213,6 +229,7 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
 
     CompositionLocalProvider(
         LocalDensity provides density,
+        LocalCarScaled provides (alreadyCarScaled || carScale != 1f),
         LocalWatch provides (alreadyWatch || watch),
         LocalAmoledTheme provides amoled,
         LocalTelevision provides television,

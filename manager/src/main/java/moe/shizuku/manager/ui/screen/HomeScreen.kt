@@ -1044,7 +1044,7 @@ fun HomeScreen(bottomPadding: Dp) {
                 }
             }
 
-            item {
+            if (!ShizukuSettings.CAR_EDITION) item {
                 // The other half of the About row in Settings, and at the end of the page
                 // rather than the top: nobody opens this app to be asked, and the person who
                 // has scrolled past the device details is the one who has got something out

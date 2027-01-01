@@ -1434,7 +1434,7 @@ fun SettingsScreen(
                             }
                         )
                     }
-                    item {
+                    if (!ShizukuSettings.CAR_EDITION) item {
                         SegmentedListItem(
                             centerSlots = true,
                             leadingContent = { SettingsIcon(Icons.Outlined.Coffee) },
