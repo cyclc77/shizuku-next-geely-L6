@@ -1330,6 +1330,19 @@
     <string name="app_op_mode_allow">Allow</string>
     <string name="app_op_mode_ignore">Ignore</string>
     <string name="app_op_mode_deny">Deny</string>
+    <string name="app_op_cat_phone">Phone</string>
+    <string name="app_op_cat_media">Media</string>
+    <string name="app_op_cat_device">Device</string>
+    <string name="app_op_cat_privacy">Privacy</string>
+    <string name="app_op_cat_location">Location</string>
+    <string name="app_op_cat_messaging">Messaging</string>
+    <string name="app_op_cat_other">Other</string>
+    <string name="app_op_time_never">Never used</string>
+    <string name="app_op_time_days">%1$d days ago</string>
+    <string name="app_op_time_hours">%1$d hours ago</string>
+    <string name="app_op_time_minutes">%1$d minutes ago</string>
+    <string name="app_op_time_seconds">%1$d seconds ago</string>
+    <string name="app_op_time_just_now">Just now</string>
 
     <string name="app_action_force_stop">Force stop</string>
     <string name="app_action_force_stop_note">Stops it now. It may start again later.</string>

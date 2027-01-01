@@ -78,8 +78,66 @@ data class AppOp(
     val label: String,
     /** What it does, for the ops worth a sentence; null for the rest. */
     val note: String?,
-    val mode: OpMode
+    val mode: OpMode,
+    /** Last-used time as display text ("5 days ago"), or null when never used. */
+    val lastUsed: String? = null,
+    /** Group this op is shown under (PermissionDog-style categories). */
+    val category: OpCategory = OpCategory.OTHER
 )
+
+/** PermissionDog-style categories for app ops. */
+enum class OpCategory(@StringRes val labelRes: Int) {
+    PHONE(R.string.app_op_cat_phone),
+    MEDIA(R.string.app_op_cat_media),
+    DEVICE(R.string.app_op_cat_device),
+    PRIVACY(R.string.app_op_cat_privacy),
+    LOCATION(R.string.app_op_cat_location),
+    MESSAGING(R.string.app_op_cat_messaging),
+    OTHER(R.string.app_op_cat_other)
+}
+
+private val PHONE_OPS = setOf(
+    "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "READ_CALL_LOG", "WRITE_CALL_LOG",
+    "CALL_PHONE", "PROCESS_OUTGOING_CALLS", "READ_CONTACTS", "WRITE_CONTACTS",
+    "READ_IMEI", "READ_ICCID", "READ_PRIVILEGED_PHONE_STATE", "READ_CELL_BROADCASTS",
+    "ANSWER_PHONE_CALLS", "USE_SIP", "ADD_VOICEMAIL", "WRITE_CALL_LOG"
+)
+
+private val MEDIA_OPS = setOf(
+    "TAKE_AUDIO_FOCUS", "RECORD_AUDIO", "CAMERA", "PLAY_AUDIO", "PROJECT_MEDIA",
+    "VIBRATE", "MUTE_MICROPHONE", "MUTE_VIDEO", "READ_MEDIA_AUDIO",
+    "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"
+)
+
+private val DEVICE_OPS = setOf(
+    "TOAST_WINDOW", "START_FOREGROUND", "RUN_IN_BACKGROUND", "RUN_ANY_IN_BACKGROUND",
+    "WAKE_LOCK", "REQUEST_INSTALL_PACKAGES", "SYSTEM_ALERT_WINDOW", "POST_NOTIFICATION",
+    "PICTURE_IN_PICTURE", "MOCK_LOCATION", "REQUEST_DELETE_PACKAGES", "INSTALL_PACKAGES",
+    "DELETE_PACKAGES", "ACCESS_NOTIFICATION_POLICY", "SCHEDULE_EXACT_ALARM", "WRITE_SETTINGS"
+)
+
+private val PRIVACY_OPS = setOf(
+    "READ_CLIPBOARD", "WRITE_CLIPBOARD", "GET_ACCOUNTS", "READ_CALENDAR", "WRITE_CALENDAR",
+    "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "BODY_SENSORS", "ACTIVITY_RECOGNITION",
+    "GET_USAGE_STATS", "ACCESS_MEDIA_LOCATION"
+)
+
+private val LOCATION_OPS = setOf("COARSE_LOCATION", "FINE_LOCATION")
+
+private val MESSAGING_OPS = setOf(
+    "READ_SMS", "RECEIVE_SMS", "SEND_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH"
+)
+
+/** Category for an op name; unknown vendor ops land in OTHER. */
+internal fun opCategoryOf(name: String): OpCategory = when {
+    name in PHONE_OPS -> OpCategory.PHONE
+    name in MEDIA_OPS -> OpCategory.MEDIA
+    name in DEVICE_OPS -> OpCategory.DEVICE
+    name in PRIVACY_OPS -> OpCategory.PRIVACY
+    name in LOCATION_OPS -> OpCategory.LOCATION
+    name in MESSAGING_OPS -> OpCategory.MESSAGING
+    else -> OpCategory.OTHER
+}
 
 /** One curated app op that the batch editor can apply to selected apps. */
 data class AppOpChoice(
@@ -411,10 +469,10 @@ object PackageTools {
     private fun readOps(context: Context, packageName: String, userId: Int): List<AppOp> {
         // `cmd appops` is the modern entry point; the old `appops` binary still answers on
         // a few releases where the cmd is unavailable.
-        val modes = parseOpModes(
-            runShellCommand("cmd appops get --user $userId $packageName")
-                ?: runShellCommand("appops get --user $userId $packageName")
-        )
+        val output = runShellCommand("cmd appops get --user $userId $packageName")
+            ?: runShellCommand("appops get --user $userId $packageName")
+        val modes = parseOpModes(output)
+        val times = parseOpTimes(output)
 
         // The curated ones are always drawn, in the order they are written: an op the platform
         // did not print is shown in its default state rather than dropped, which is how this list
@@ -424,7 +482,9 @@ object PackageTools {
                 choice.name,
                 context.getString(choice.label),
                 context.getString(choice.note),
-                modes[choice.name] ?: OpMode.DEFAULT
+                modes[choice.name] ?: OpMode.DEFAULT,
+                lastUsed = formatOpAge(context, times[choice.name]),
+                category = opCategoryOf(choice.name)
             )
         }
 
@@ -432,9 +492,61 @@ object PackageTools {
         val rest = modes.entries
             .filterNot { it.key in describedNames }
             .sortedBy { it.key }
-            .map { (name, mode) -> AppOp(name, prettyOpName(name), null, mode) }
+            .map { (name, mode) ->
+                AppOp(
+                    name,
+                    prettyOpName(name),
+                    null,
+                    mode,
+                    lastUsed = formatOpAge(context, times[name]),
+                    category = opCategoryOf(name)
+                )
+            }
 
         return described + rest
+    }
+
+    /**
+     * The last-used durations in `appops get` output: `time=+18d22h24m34s647ms ago`.
+     *
+     * Only `time=` is read; `rejectTime=` is a different field (capital T) and is skipped by
+     * the case-sensitive match.
+     */
+    internal fun parseOpTimes(output: String?): Map<String, String> {
+        val times = LinkedHashMap<String, String>()
+        output?.lineSequence()?.forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) return@forEach
+            val fields = trimmed.split(':')
+            if (fields.size < 2) return@forEach
+            val op = fields[fields.size - 2].trim()
+            if (op.isEmpty() || !op.all { it.isUpperCase() || it == '_' || it.isDigit() }) {
+                return@forEach
+            }
+            val time = Regex("""\btime=(\+[0-9dhms]+)""").find(fields.last())
+                ?.groupValues?.getOrNull(1)
+            if (time != null) times[op] = time
+        }
+        return times
+    }
+
+    /** "5 days ago" from the platform's `+5d...` duration; null when the op has no time. */
+    internal fun formatOpAge(context: Context, raw: String?): String? {
+        if (raw == null) return null
+        val cleaned = raw.replace(Regex("""\d+ms"""), "")
+        fun value(unit: String): Int =
+            Regex("""(\d+)${unit}""").find(cleaned)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val days = value("d")
+        val hours = value("h")
+        val minutes = value("m")
+        val seconds = value("s")
+        return when {
+            days > 0 -> context.getString(R.string.app_op_time_days, days)
+            hours > 0 -> context.getString(R.string.app_op_time_hours, hours)
+            minutes > 0 -> context.getString(R.string.app_op_time_minutes, minutes)
+            seconds > 0 -> context.getString(R.string.app_op_time_seconds, seconds)
+            else -> context.getString(R.string.app_op_time_just_now)
+        }
     }
 
     /**

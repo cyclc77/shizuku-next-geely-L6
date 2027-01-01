@@ -961,7 +961,7 @@ fun HomeScreen(bottomPadding: Dp) {
                     onUsbDebugging = {
                         toggleSwitch(LabSwitch.USB_DEBUGGING, usbDebugging) { usbDebugging = it }
                     },
-                    wirelessSupported = wirelessSupported,
+                    wirelessSupported = wirelessSupported && !ShizukuSettings.CAR_EDITION,
                     onWirelessDebugging = {
                         toggleSwitch(LabSwitch.WIRELESS_DEBUGGING, wirelessDebugging) {
                             wirelessDebugging = it

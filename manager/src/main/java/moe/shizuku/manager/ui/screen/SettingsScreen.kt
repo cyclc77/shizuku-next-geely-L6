@@ -544,6 +544,10 @@ fun SettingsScreen(
                 item {
                     SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
                         SettingsSection.entries.forEach { target ->
+                            // 银河 L6 车机版没有 Wi-Fi/无线调试，隐藏整个「无线调试」分区。
+                            if (ShizukuSettings.CAR_EDITION && target == SettingsSection.WIRELESS) {
+                                return@forEach
+                            }
                             item {
                                 SegmentedListItem(
                                     centerSlots = true,
@@ -653,7 +657,7 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    if (wirelessSupported) {
+                    if (wirelessSupported && !ShizukuSettings.CAR_EDITION) {
                         item {
                             SegmentedListItem(
                                 centerSlots = true,
@@ -810,7 +814,8 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    item {
+                    // 车机没有 Wi-Fi，「等待 Wi-Fi」无意义，车机版隐藏。
+                    if (!ShizukuSettings.CAR_EDITION) item {
                         SegmentedListItem(
                             centerSlots = true,
                             leadingContent = { SettingsIcon(Icons.Outlined.NetworkCheck) },

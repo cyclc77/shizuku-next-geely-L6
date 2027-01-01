@@ -67,6 +67,7 @@ import moe.shizuku.manager.files.AppDataArchive
 import moe.shizuku.manager.files.FileOperations
 import moe.shizuku.manager.manage.AppDetail
 import moe.shizuku.manager.manage.AppOp
+import moe.shizuku.manager.manage.OpCategory
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.AppPermission
 import moe.shizuku.manager.manage.OpMode
@@ -431,41 +432,55 @@ fun AppDetailScreen(
                 if (!running || app.ops.isEmpty()) {
                     item { NoteCard(R.string.app_ops_needs_shizuku) }
                 } else {
-                    item {
-                        SegmentedColumn {
-                            app.ops.forEach { op ->
-                                item {
-                                    SegmentedListItem(
-                                        // Both are strings already: the ones this app
-                                        // describes are translated, and an op it does not
-                                        // describe is named the way the platform names it.
-                                        headlineContent = { Text(op.label) },
-                                        supportingContent = op.note?.let { note ->
-                                            { Text(note) }
-                                        },
-                                        trailingContent = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    modeLabel(op.mode),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = if (op.mode == OpMode.DEFAULT) {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    } else {
-                                                        MaterialTheme.colorScheme.primary
+                    // 权限狗式分组：按电话/媒体/设备/隐私/位置/短信/其他 分组显示。
+                    OpCategory.entries.forEach { category ->
+                        val ops = app.ops.filter { it.category == category }
+                        if (ops.isNotEmpty()) {
+                            item { SectionHeader(category.labelRes) }
+                            item {
+                                SegmentedColumn {
+                                    ops.forEach { op ->
+                                        item {
+                                            SegmentedListItem(
+                                                // Both are strings already: the ones this app
+                                                // describes are translated, and an op it does not
+                                                // describe is named the way the platform names it.
+                                                headlineContent = { Text(op.label) },
+                                                supportingContent = op.note?.let { note ->
+                                                    { Text(note) }
+                                                },
+                                                trailingContent = {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Column(horizontalAlignment = Alignment.End) {
+                                                            Text(
+                                                                op.lastUsed ?: stringResource(R.string.app_op_time_never),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                            Text(
+                                                                modeLabel(op.mode),
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                color = if (op.mode == OpMode.DEFAULT) {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.primary
+                                                                }
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
                                                     }
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        },
-                                        onClick = { opPicker = op },
-                                        enabled = !busy,
-                                        centerSlots = true
-                                    )
+                                                },
+                                                onClick = { opPicker = op },
+                                                enabled = !busy,
+                                                centerSlots = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
