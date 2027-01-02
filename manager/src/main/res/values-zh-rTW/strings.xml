@@ -1230,6 +1230,10 @@
     <string name="app_grant_confirm_message">這會讓該應用程式擁有 ADB 級別的能力。只授予你信任的應用程式。</string>
     <string name="app_grant_confirm_ok">授權</string>
     <string name="app_action_failed">Android 拒絕了此操作。沒有任何更改。</string>
+    <string name="app_launcher_hide_title">隱藏主入口</string>
+    <string name="app_launcher_hide_note">停用桌面入口 Activity：桌面上的應用程式圖示消失，應用程式其它功能仍可正常使用</string>
+    <string name="app_launcher_hidden">已隱藏主入口</string>
+    <string name="app_launcher_restored">已恢復主入口</string>
     <string name="app_ops_note">應用程式操作是系統底層實際參考的機制，adb 可以更改下面這些。少數能力屬於系統設定中的特殊存取權限而非應用程式操作——所有檔案存取、使用情況存取、精確鬧鐘、修改系統設定——任何應用程式都改不了它們。</string>
     <string name="app_ops_needs_shizuku">啟動 Shizuku 後才能讀取和更改應用程式操作。</string>
     <string name="app_op_background">背景執行</string>

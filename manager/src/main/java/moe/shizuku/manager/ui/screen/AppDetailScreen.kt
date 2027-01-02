@@ -67,6 +67,7 @@ import moe.shizuku.manager.files.AppDataArchive
 import moe.shizuku.manager.files.FileOperations
 import moe.shizuku.manager.manage.AppDetail
 import moe.shizuku.manager.manage.AppOp
+import moe.shizuku.manager.manage.LauncherEntry
 import moe.shizuku.manager.manage.OpCategory
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.AppPermission
@@ -183,6 +184,12 @@ fun AppDetailScreen(
     fun changePermission(permission: AppPermission, grant: Boolean) {
         runAction(if (grant) R.string.app_permission_granted else R.string.app_permission_revoked) {
             PackageTools.setPermission(context, packageName, permission.name, grant, userId)
+        }
+    }
+
+    fun changeLauncherHidden(entry: LauncherEntry, hidden: Boolean) {
+        runAction(if (hidden) R.string.app_launcher_hidden else R.string.app_launcher_restored) {
+            PackageTools.setLauncherHidden(packageName, entry, hidden, userId)
         }
     }
 
@@ -420,6 +427,38 @@ fun AppDetailScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // ---- launcher entry ---------------------------------------------------
+                // 隐藏主入口：禁用桌面入口 activity，桌面图标消失；其它组件照常工作。
+                val launcherEntry = app.launcherEntry
+                if (launcherEntry != null) {
+                    item {
+                        SegmentedColumn {
+                            item {
+                                SegmentedListItem(
+                                    focusableOnTelevision = false,
+                                    headlineContent = {
+                                        Text(stringResource(R.string.app_launcher_hide_title))
+                                    },
+                                    supportingContent = {
+                                        Text(stringResource(R.string.app_launcher_hide_note))
+                                    },
+                                    trailingContent = {
+                                        ExpressiveSwitch(
+                                            focusableWhenDisabled = true,
+                                            checked = launcherEntry.hidden,
+                                            enabled = running && !busy,
+                                            onCheckedChange = { hidden ->
+                                                changeLauncherHidden(launcherEntry, hidden)
+                                            }
+                                        )
+                                    },
+                                    centerSlots = true
+                                )
                             }
                         }
                     }

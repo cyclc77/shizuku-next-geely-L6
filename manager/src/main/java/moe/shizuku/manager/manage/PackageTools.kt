@@ -226,7 +226,24 @@ data class AppDetail(
     /**
      * The app's rotation mode. Null on a platform without the Android 16 rotation feature.
      */
-    val rotationMode: RotationMode?
+    val rotationMode: RotationMode?,
+
+    /**
+     * 应用的主入口（manifest 里带 MAIN + LAUNCHER 的 activity，桌面图标启动的那个）。
+     * 没有桌面入口的应用为 null；隐藏主入口就是在 [LauncherEntry.hidden] 的两种状态间切换。
+     */
+    val launcherEntry: LauncherEntry?
+)
+
+/**
+ * 应用的桌面入口及它是否被禁用（隐藏）。
+ *
+ * [components] 是 dumpsys 里给出的组件写法（`包名/.类名`），[hidden] 表示这些入口都已被
+ * 禁用——桌面不再显示这一项。只禁用一个、桌面上还有别的入口时不算隐藏。
+ */
+data class LauncherEntry(
+    val components: List<String>,
+    val hidden: Boolean
 )
 
 /**
@@ -372,6 +389,11 @@ object PackageTools {
             },
             rotationMode = if (RotationOverride.isSupported()) {
                 RotationOverride.modeFor(userId, packageName)
+            } else {
+                null
+            },
+            launcherEntry = if (running && !uninstalled) {
+                readLauncherEntry(packageName, userId)
             } else {
                 null
             }
@@ -1338,6 +1360,84 @@ object PackageTools {
     ): Boolean {
         shellOk("pm uninstall --user $userId $packageName")
         return InstalledPackages.one(context, packageName, 0, userId) == null
+    }
+
+    /** dumpsys 里 resolver 条目的行形如 `dd1a6f6 com.flyme.auto.map/.main.MainActivity filter b673af7`。 */
+    private val ResolverEntryLine = Regex("""^\S+\s+(\S+/\S+)\s+filter\s+\S+$""")
+
+    /**
+     * 读取应用的桌面入口组件（MAIN + LAUNCHER）以及它们是否被禁用。
+     *
+     * `cmd package query-activities` 会把被禁用的组件过滤掉——隐藏之后它返回
+     * "No activities found"；而 `dumpsys package` 的 Activity Resolver Table 仍列出
+     * manifest 声明的入口，后面的 `disabledComponents` 段说明哪些组件被禁用了。
+     */
+    fun readLauncherEntry(
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): LauncherEntry? {
+        val output = runShellCommand("dumpsys package $packageName") ?: return null
+
+        val components = ArrayList<String>()
+        val disabled = HashSet<String>()
+        var current: String? = null
+        var disabledIndent = -1
+        for (raw in output.lineSequence()) {
+            val line = raw.trim()
+            val indent = raw.length - raw.trimStart().length
+            if (disabledIndent >= 0) {
+                if (line.isEmpty()) continue
+                if (indent > disabledIndent) {
+                    disabled += line
+                    continue
+                }
+                disabledIndent = -1
+            }
+            if (line == "disabledComponents:") {
+                disabledIndent = indent
+                continue
+            }
+            val entry = ResolverEntryLine.matchEntire(line)
+            if (entry != null) {
+                current = entry.groupValues[1]
+                continue
+            }
+            val cur = current
+            if (cur != null && line.contains("android.intent.category.LAUNCHER")) {
+                if (cur !in components) components += cur
+            }
+        }
+
+        if (components.isEmpty()) return null
+        val hidden = components.all { fullClassName(packageName, it) in disabled }
+        return LauncherEntry(components, hidden)
+    }
+
+    /**
+     * 隐藏（禁用桌面入口 activity）或恢复（重新启用）应用的主入口。
+     *
+     * 与 [setDisabled] 同一做法：`pm disable/enable` 的退出码不足以说明结果，所以执行后
+     * 重新读一遍平台报告的状态，只有它符合要求才算成功。
+     */
+    fun setLauncherHidden(
+        packageName: String,
+        entry: LauncherEntry,
+        hidden: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        val verb = if (hidden) "disable" else "enable"
+        entry.components.forEach { component ->
+            val cls = fullClassName(packageName, component)
+            shellOk("pm $verb --user $userId $packageName/$cls")
+        }
+        val now = readLauncherEntry(packageName, userId) ?: return false
+        return now.hidden == hidden
+    }
+
+    /** dumpsys 里的组件是 `包名/.类名` 短写法，`disabledComponents` 里则是全类名。 */
+    private fun fullClassName(packageName: String, component: String): String {
+        val cls = component.substringAfter('/', component)
+        return if (cls.startsWith(".")) packageName + cls else cls
     }
 
     fun restoreSystemApp(

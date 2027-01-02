@@ -1292,6 +1292,10 @@
     <string name="app_grant_confirm_message">This gives the app ADB-level power. Only grant it to apps you trust.</string>
     <string name="app_grant_confirm_ok">Grant</string>
     <string name="app_action_failed">Android refused this. Nothing changed.</string>
+    <string name="app_launcher_hide_title">Hide launcher entry</string>
+    <string name="app_launcher_hide_note">Disables the launcher entry activity: its icon leaves the home screen while the rest of the app keeps working.</string>
+    <string name="app_launcher_hidden">Launcher entry hidden</string>
+    <string name="app_launcher_restored">Launcher entry restored</string>
 
     <string name="app_ops_note">App ops are what the platform itself consults, and adb can change the ones below. A few capabilities are special access in system settings rather than app ops all files access, usage access, exact alarms, modifying system settings and no app can change those.</string>
     <string name="app_ops_needs_shizuku">Start Shizuku to read and change app ops.</string>
